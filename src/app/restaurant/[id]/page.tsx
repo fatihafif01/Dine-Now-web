@@ -1,7 +1,7 @@
 // src/app/restaurant/[id]/page.tsx
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Star, MapPin, Heart, ArrowLeft } from 'lucide-react';
 
@@ -245,14 +245,15 @@ export default function RestaurantDetailPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
-
   const [paymentSubmitted, setPaymentSubmitted] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
-  // ✅ FIX: HAPUS SPASI DI API_URL
   const BACKENDLESS_APP_ID = '32DD7093-95AA-4875-842D-24AB30654CF2';
   const BACKENDLESS_API_KEY = '936BFAD8-8AD1-4426-82F4-C07331E4D87E';
   const API_URL = `https://api.backendless.com/${BACKENDLESS_APP_ID}/${BACKENDLESS_API_KEY}/data/Reservasi`;
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -260,60 +261,101 @@ export default function RestaurantDetailPage() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // ✅ FIX: Pastikan paymentProof terisi
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File terlalu besar. Maksimal 5 MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPaymentProof(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      console.warn('File terlalu besar. Maksimal 5 MB.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
     }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPaymentProof(reader.result as string);
+    };
+    reader.readAsDataURL(file);
   };
 
-  // ✅ Kirim ke Backendless
   const handleUploadProof = async () => {
-    if (!paymentProof || !selectedTable || !restaurant) return;
+    if (!paymentProof || !selectedTable || !restaurant || isUploading) return;
 
-    const userName = localStorage.getItem('userName') || 'Pelanggan DineNow';
-    const userEmail = localStorage.getItem('userEmail') || 'user@example.com';
-    const userPhone = localStorage.getItem('userPhone') || '081234567890';
-
-    const payload = {
-      nama: userName,
-      email: userEmail,
-      telepon: userPhone,
-      tanggal: date,
-      waktu: time,
-      jumlahTamu: guests,
-      meja: selectedTable,
-      status: 'Tertunda',
-      fotoTransaksi: paymentProof,
-      restaurantId: restaurant.id,
-      restaurantName: restaurant.name,
-    };
+    setIsUploading(true);
 
     try {
-      const response = await fetch(API_URL, {
+      // === 1. EKSTRAK DATA BASE64 ===
+      const mimeTypeMatch = paymentProof.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
+      if (!mimeTypeMatch) throw new Error('Format file tidak valid');
+      const mimeType = mimeTypeMatch[1];
+      const base64Data = paymentProof.split(',')[1];
+
+      // Konversi base64 ke Uint8Array
+      const byteCharacters = atob(base64Data);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: mimeType });
+
+      // Nama file unik
+      const extension = mimeType.split('/')[1] || 'jpg';
+      const fileName = `payment_proofs/payment_${Date.now()}.${extension}`;
+
+      // === 2. UPLOAD KE BACKENDLESS FILE SERVICE ===
+      const fileUploadUrl = `https://api.backendless.com/${BACKENDLESS_APP_ID}/${BACKENDLESS_API_KEY}/files/binary/${fileName}`;
+      const fileResponse = await fetch(fileUploadUrl, {
+        method: 'PUT',
+        body: blob,
+      });
+
+      if (!fileResponse.ok) {
+        const errorText = await fileResponse.text();
+        throw new Error(`Upload file gagal: ${errorText}`);
+      }
+
+      // URL publik file
+      const fileUrl = `https://api.backendless.com/${BACKENDLESS_APP_ID}/${BACKENDLESS_API_KEY}/files/${fileName}`;
+
+      // === 3. SIMPAN DATA RESERVASI DENGAN URL ===
+      const payload = {
+        nama: localStorage.getItem('userName') || 'Pelanggan DineNow',
+        email: localStorage.getItem('userEmail') || 'user@example.com',
+        telepon: localStorage.getItem('userPhone') || '081234567890',
+        tanggal: date,
+        waktu: time,
+        jumlahTamu: guests,
+        meja: selectedTable,
+        status: 'Tertunda',
+        fotoTransaksi: fileUrl, // ✅ Hanya URL (panjang < 100 karakter)
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+      };
+
+      const dataResponse = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 
-      if (response.ok) {
+      if (dataResponse.ok) {
         const endTime = Date.now() + 30 * 60 * 1000;
         localStorage.setItem('paymentEndTime', endTime.toString());
         setPaymentSubmitted(true);
         setCountdown(30 * 60);
         setShowPaymentForm(false);
+        setPaymentProof(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      } else {
+        const errorMsg = await dataResponse.text();
+        throw new Error(`Simpan data reservasi gagal: ${errorMsg}`);
       }
     } catch (err) {
-      console.error(err);
+      console.error('Error saat mengunggah bukti:', err);
+      // Untuk UX silent, cukup log ke console atau tambahkan state error jika perlu
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -334,7 +376,7 @@ export default function RestaurantDetailPage() {
     let timer: NodeJS.Timeout | null = null;
     if (countdown !== null && countdown > 0) {
       timer = setInterval(() => {
-        setCountdown(prev => (prev === 1 ? 0 : (prev || 0) - 1));
+        setCountdown(prev => (prev && prev > 1 ? prev - 1 : 0));
       }, 1000);
     }
     return () => {
@@ -416,7 +458,7 @@ export default function RestaurantDetailPage() {
         </div>
       </div>
 
-      {/* Notifikasi hanya "Menunggu konfirmasi" */}
+      {/* Notifikasi Waktu Verifikasi */}
       {paymentSubmitted && countdown !== null && countdown > 0 && (
         <div className="max-w-6xl mx-auto px-6 mb-6">
           <div className="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded">
@@ -518,6 +560,7 @@ export default function RestaurantDetailPage() {
               <div className="mb-4">
                 <label className="block text-sm font-medium mb-2">Unggah Bukti Transfer</label>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept="image/*"
                   onChange={handleFileChange}
@@ -543,17 +586,16 @@ export default function RestaurantDetailPage() {
                 >
                   Kembali
                 </button>
-                {/* ✅ FIX: Tambah disabled={!paymentProof} */}
                 <button
                   onClick={handleUploadProof}
-                  disabled={!paymentProof}
-                  className={`flex-1 py-3 rounded-lg font-medium ${
-                    paymentProof
+                  disabled={!paymentProof || isUploading}
+                  className={`flex-1 py-3 rounded-lg font-medium transition ${
+                    paymentProof && !isUploading
                       ? 'bg-orange-500 text-white hover:bg-orange-600'
                       : 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50'
                   }`}
                 >
-                  Kirim Bukti
+                  {isUploading ? 'Mengirim...' : 'Kirim Bukti'}
                 </button>
               </div>
             </div>

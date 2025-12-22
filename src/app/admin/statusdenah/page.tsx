@@ -66,21 +66,21 @@ export default function StatusDenahPage() {
           </a>
 
           {/* HANYA INI YANG BERUBAH WARNA — ORANGE-500 + BORDER PUTIH */}
-          <a href="/admin/status-denah" className="flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-500 border border-white text-white font-medium">
+          <a href="/admin/statusdenah" className="flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-500 border border-white text-white font-medium">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9M9 9a2 2 0 002-2h2a2 2 0 002 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5m0 12h4m-4 0a2 2 0 00-2-2h-2a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2z" />
             </svg>
             Status Denah
           </a>
 
-          <a href="/admin/reservasi" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
+          <a href="/admin/reservations" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14" />
             </svg>
             Reservasi
           </a>
 
-          <a href="/admin/tambah-restoran" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
+          <a href="/admin/restoran" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>

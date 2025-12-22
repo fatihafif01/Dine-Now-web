@@ -60,13 +60,13 @@ export default function RestoranTerdaftarPage() {
             </svg>
             Dashboard
           </Link>
-          <Link href="/admin/status-denah" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
+          <Link href="/admin/statusdenah" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
             </svg>
             Status Denah
           </Link>
-          <Link href="/admin/reservasi" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
+          <Link href="/admin/reservations" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14" />
             </svg>
@@ -80,7 +80,7 @@ export default function RestoranTerdaftarPage() {
           </Link>
         </nav>
         <div className="p-6 border-t border-gray-700">
-          <a href="/logout" className="flex items-center gap-3 text-gray-300 hover:text-white">
+          <a href="/" className="flex items-center gap-3 text-gray-300 hover:text-white">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 6v.01M6 12h12v-2H6v2z" />
             </svg>
