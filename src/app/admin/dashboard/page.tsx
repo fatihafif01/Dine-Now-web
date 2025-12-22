@@ -153,7 +153,7 @@ export default function AdminDashboardPage() {
                   }
                 />
                 <Tooltip
-                  formatter={(value?: number) => [
+                  formatter={(value: number | undefined) => [
                     `Rp ${(value ?? 0).toLocaleString('id-ID')}`,
                     'Pendapatan',
                   ]}
@@ -179,7 +179,7 @@ export default function AdminDashboardPage() {
                 <XAxis dataKey="hour" />
                 <YAxis />
                 <Tooltip
-                  formatter={(value?: number) => [
+                  formatter={(value: number | undefined) => [
                     `${value ?? 0}`,
                     'Reservasi',
                   ]}
