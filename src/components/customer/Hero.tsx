@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Calendar, Clock, Users, MapPin, Search } from 'lucide-react';
+import { Calendar, Clock, Users, MapPin, Search, CheckCircle } from 'lucide-react';
 
 interface LocationOption {
   value: string;
@@ -20,6 +20,37 @@ const HeroSection = ({ onSearch }: HeroSectionProps) => {
   const [guests, setGuests] = useState<number>(2);
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'pending' | 'confirmed' | 'rejected'>('idle');
+
+  const BACKENDLESS_APP_ID = '32DD7093-95AA-4875-842D-24AB30654CF2';
+  const BACKENDLESS_API_KEY = '936BFAD8-8AD1-4426-82F4-C07331E4D87E';
+  const API_URL = `https://api.backendless.com/${BACKENDLESS_APP_ID}/${BACKENDLESS_API_KEY}/data/Reservasi`;
+
+  const checkReservationStatus = async () => {
+    // only check if user is logged in and reservationId exists
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) return;
+
+    const reservationId = localStorage.getItem('reservationId');
+    if (!reservationId) return;
+
+    try {
+      const res = await fetch(`${API_URL}/${reservationId}`);
+      if (!res.ok) return;
+      const reservation = await res.json();
+
+      if (reservation.status === 'Dikonfirmasi') setPaymentStatus('confirmed');
+      else if (reservation.status === 'Ditolak') setPaymentStatus('rejected');
+      else if (reservation.status === 'Tertunda') setPaymentStatus('pending');
+    } catch (err) {
+      console.error('Gagal cek status reservasi:', err);
+    }
+  };
+
+  const handleDismissNotification = () => {
+    localStorage.removeItem('reservationId');
+    setPaymentStatus('idle');
+  };
 
   const locationOptions: LocationOption[] = [
     { value: 'Jakarta Pusat', label: 'Jakarta Pusat' },
@@ -40,6 +71,8 @@ const HeroSection = ({ onSearch }: HeroSectionProps) => {
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const day = String(today.getDate()).padStart(2, '0');
     setDate(`${year}-${month}-${day}`);
+    // initial check for reservation status when Hero mounts
+    checkReservationStatus();
   }, []);
 
   const getTodayDate = (): string => {
@@ -62,6 +95,14 @@ const HeroSection = ({ onSearch }: HeroSectionProps) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // polling while pending
+  useEffect(() => {
+    if (paymentStatus === 'pending') {
+      const iv = setInterval(checkReservationStatus, 5000);
+      return () => clearInterval(iv);
+    }
+  }, [paymentStatus]);
+
   return (
     <div className="relative min-h-screen flex items-center justify-center overflow-visible">
       {/* Background */}
@@ -76,6 +117,38 @@ const HeroSection = ({ onSearch }: HeroSectionProps) => {
 
       {/* Content */}
       <div className="relative z-10 w-full max-w-5xl mx-auto px-4 py-20">
+
+        {/* Notifikasi reservasi (hanya untuk user yang login) - tampilkan di atas judul */}
+        <div className="max-w-4xl mx-auto mb-6">
+          {paymentStatus === 'pending' && (
+            <div className="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-3 rounded flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5" />
+                <span className="font-medium">Pembayaran sedang diproses.</span>
+              </div>
+              <button onClick={handleDismissNotification} className="text-sm text-blue-700 underline">Tutup</button>
+            </div>
+          )}
+
+          {paymentStatus === 'confirmed' && (
+            <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-3 rounded flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-5 h-5" />
+                <span className="font-medium">Pembayaran telah dikonfirmasi.</span>
+              </div>
+              <button onClick={handleDismissNotification} className="text-sm text-green-700 underline">OK</button>
+            </div>
+          )}
+
+          {paymentStatus === 'rejected' && (
+            <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-3 rounded flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">Pembayaran ditolak oleh admin.</span>
+              </div>
+              <button onClick={handleDismissNotification} className="text-sm text-red-700 underline">Tutup</button>
+            </div>
+          )}
+        </div>
 
         {/* Hero Text */}
         <div className="text-center mb-10 -mt-3">

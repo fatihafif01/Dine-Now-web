@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type Meja = {
   id: string;
@@ -37,6 +38,13 @@ const countStatus = (mejaList: Meja[]) => {
 };
 
 export default function StatusDenahPage() {
+  const router = useRouter();
+
+  const handleLogout = () => {
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('userRole');
+    router.push('/');
+  };
   const [mejaList, setMejaList] = useState<Meja[]>(mejaData);
   const statusCounts = countStatus(mejaList);
 
@@ -48,7 +56,7 @@ export default function StatusDenahPage() {
 
   return (
     <div className="flex h-screen bg-gray-50">
-      {/* Sidebar - Model Persis Gambar */}
+      {/* Sidebar - Konsisten dengan restoran/page.tsx */}
       <aside className="w-64 bg-gray-900 text-white flex flex-col">
         {/* Header */}
         <div className="p-6 border-b border-gray-700">
@@ -58,14 +66,13 @@ export default function StatusDenahPage() {
 
         {/* Menu */}
         <nav className="flex-1 py-4 space-y-2 px-4">
-          <a href="/admin/dashboard" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
+          <a href="/admin/dashboard" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 001 1h3m-6 0a1 1 0 001-1v-4a1 1 0 00-1-1h-2a1 1 0 00-1 1v4a1 1 0 001 1h2z" />
             </svg>
             Dashboard
           </a>
 
-          {/* HANYA INI YANG BERUBAH WARNA — ORANGE-500 + BORDER PUTIH */}
           <a href="/admin/statusdenah" className="flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-500 border border-white text-white font-medium">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9M9 9a2 2 0 002-2h2a2 2 0 002 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5m0 12h4m-4 0a2 2 0 00-2-2h-2a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2z" />
@@ -73,32 +80,33 @@ export default function StatusDenahPage() {
             Status Denah
           </a>
 
-          <a href="/admin/reservations" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
+          <a href="/admin/reservations" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14" />
             </svg>
             Reservasi
           </a>
 
-          <a href="/admin/restoran" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800">
+          {/* ✅ DI SINI SUDAH DIPERBAIKI: ICON CENTANG, BUKAN PLUS */}
+          <a href="/admin/restoran" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-800 text-white">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 6a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            Tambah Restaurant
+            Restaurant Terdaftar
           </a>
         </nav>
 
         {/* Footer */}
         <div className="p-6 border-t border-gray-700">
-          <a href="/logout" className="flex items-center gap-3 text-gray-300 hover:text-white">
+          <button onClick={handleLogout} className="flex items-center gap-3 text-gray-300 hover:text-white w-full text-left">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 6v.01M6 12h12v-2H6v2z" />
             </svg>
             Keluar
-          </a>
+          </button>
         </div>
 
-        {/* Logo N di pojok kiri bawah */}
+        {/* Inisial N di pojok bawah kiri */}
         <div className="absolute bottom-4 left-4 w-10 h-10 rounded-full bg-black text-white flex items-center justify-center text-lg font-bold">
           N
         </div>
@@ -132,31 +140,30 @@ export default function StatusDenahPage() {
         <div className="bg-yellow-50 p-6 rounded-lg shadow">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold text-black">Restaurant Floor Plan</h2>
-            <span className="text-xs text-gray-500">Click table to change status</span>
           </div>
 
           {/* Legenda */}
           <div className="flex items-center gap-6 mb-4 text-sm">
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-green-500"></div>
-              <span>Available</span>
+              <span className="text-black">Available</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-blue-500"></div>
-              <span>Reserved</span>
+              <span className="text-black">Reserved</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-gray-500"></div>
-              <span>Occupied</span>
+              <span className="text-black">Occupied</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded-full bg-red-500"></div>
-              <span>Needs Cleaning</span>
+              <span className="text-black">Needs Cleaning</span>
             </div>
           </div>
 
           {/* Layout Meja */}
-          <div className="relative w-full h-[500px] bg-white rounded-lg p-6 flex flex-wrap justify-start items-start gap-6">
+          <div className="relative w-full h-125 bg-white rounded-lg p-6 flex flex-wrap justify-start items-start gap-6">
             {mejaList.map((meja) => (
               <div
                 key={meja.id}
@@ -172,7 +179,7 @@ export default function StatusDenahPage() {
                 {/* Dropdown */}
                 <div
                   id={`dropdown-${meja.id}`}
-                  className="hidden absolute top-full left-0 mt-1 w-32 bg-white border border-gray-200 rounded shadow-lg z-10"
+                  className="hidden absolute top-full left-0 mt-1 w-32 text-black bg-white border border-gray-700 rounded shadow-lg z-10"
                 >
                   {(['Available', 'Reserved', 'Occupied', 'Cleaning'] as const).map((status) => (
                     <button

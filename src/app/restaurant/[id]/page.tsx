@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { Star, MapPin, Heart, ArrowLeft } from 'lucide-react';
+import { Star, MapPin, Heart, ArrowLeft, QrCode, Upload } from 'lucide-react';
 
 interface MenuItem {
   name: string;
@@ -22,8 +22,8 @@ interface Restaurant {
   location: string;
   imageUrl: string;
   description: string;
-  menu: MenuItem[];
   noRek: string;
+  menu: MenuItem[];
 }
 
 const MOCK_RESTAURANTS: Restaurant[] = [
@@ -44,7 +44,7 @@ const MOCK_RESTAURANTS: Restaurant[] = [
       { name: 'Es Campur', description: 'Hidangan penutup segar dengan buah', price: 45000, image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80' },
     ],
   },
-  {
+    {
     id: 2,
     name: 'Sushi Tei Senayan',
     cuisine: 'Japanese',
@@ -245,9 +245,9 @@ export default function RestaurantDetailPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [paymentProof, setPaymentProof] = useState<string | null>(null);
-  const [paymentSubmitted, setPaymentSubmitted] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'pending' | 'confirmed'>('idle');
   const [isUploading, setIsUploading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'upload' | 'qris'>('upload');
 
   const BACKENDLESS_APP_ID = '32DD7093-95AA-4875-842D-24AB30654CF2';
   const BACKENDLESS_API_KEY = '936BFAD8-8AD1-4426-82F4-C07331E4D87E';
@@ -255,18 +255,20 @@ export default function RestaurantDetailPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  // Notification handling moved to Hero component
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      console.warn('File terlalu besar. Maksimal 5 MB.');
+    if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
+      alert('Hanya file JPEG/PNG yang diperbolehkan.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert('File terlalu besar. Maksimal 2 MB.');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -284,41 +286,11 @@ export default function RestaurantDetailPage() {
     setIsUploading(true);
 
     try {
-      // === 1. EKSTRAK DATA BASE64 ===
-      const mimeTypeMatch = paymentProof.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
-      if (!mimeTypeMatch) throw new Error('Format file tidak valid');
-      const mimeType = mimeTypeMatch[1];
-      const base64Data = paymentProof.split(',')[1];
-
-      // Konversi base64 ke Uint8Array
-      const byteCharacters = atob(base64Data);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      const blob = new Blob([byteArray], { type: mimeType });
-
-      // Nama file unik
-      const extension = mimeType.split('/')[1] || 'jpg';
-      const fileName = `payment_proofs/payment_${Date.now()}.${extension}`;
-
-      // === 2. UPLOAD KE BACKENDLESS FILE SERVICE ===
-      const fileUploadUrl = `https://api.backendless.com/${BACKENDLESS_APP_ID}/${BACKENDLESS_API_KEY}/files/binary/${fileName}`;
-      const fileResponse = await fetch(fileUploadUrl, {
-        method: 'PUT',
-        body: blob,
-      });
-
-      if (!fileResponse.ok) {
-        const errorText = await fileResponse.text();
-        throw new Error(`Upload file gagal: ${errorText}`);
+      const valid = /^data:image\/(jpeg|png|jpg);base64,/i.test(paymentProof);
+      if (!valid) {
+        throw new Error('Format file tidak valid.');
       }
 
-      // URL publik file
-      const fileUrl = `https://api.backendless.com/${BACKENDLESS_APP_ID}/${BACKENDLESS_API_KEY}/files/${fileName}`;
-
-      // === 3. SIMPAN DATA RESERVASI DENGAN URL ===
       const payload = {
         nama: localStorage.getItem('userName') || 'Pelanggan DineNow',
         email: localStorage.getItem('userEmail') || 'user@example.com',
@@ -328,9 +300,9 @@ export default function RestaurantDetailPage() {
         jumlahTamu: guests,
         meja: selectedTable,
         status: 'Tertunda',
-        fotoTransaksi: fileUrl, // ✅ Hanya URL (panjang < 100 karakter)
         restaurantId: restaurant.id,
         restaurantName: restaurant.name,
+        metodePembayaran: 'upload',
       };
 
       const dataResponse = await fetch(API_URL, {
@@ -340,55 +312,77 @@ export default function RestaurantDetailPage() {
       });
 
       if (dataResponse.ok) {
-        const endTime = Date.now() + 30 * 60 * 1000;
-        localStorage.setItem('paymentEndTime', endTime.toString());
-        setPaymentSubmitted(true);
-        setCountdown(30 * 60);
+        const reservation = await dataResponse.json();
+        localStorage.setItem(`payment_proof_${reservation.objectId}`, paymentProof);
+        localStorage.setItem('reservationId', reservation.objectId);
+
+        setPaymentStatus('pending'); // ✅ Langsung set status "sedang diproses"
         setShowPaymentForm(false);
         setPaymentProof(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
       } else {
-        const errorMsg = await dataResponse.text();
-        throw new Error(`Simpan data reservasi gagal: ${errorMsg}`);
+        throw new Error('Gagal menyimpan reservasi.');
       }
     } catch (err) {
-      console.error('Error saat mengunggah bukti:', err);
-      // Untuk UX silent, cukup log ke console atau tambahkan state error jika perlu
+      console.error(err);
+      alert('Gagal mengunggah bukti. Silakan coba lagi.');
     } finally {
       setIsUploading(false);
     }
   };
 
-  useEffect(() => {
-    const savedEndTime = localStorage.getItem('paymentEndTime');
-    if (savedEndTime) {
-      const endTime = parseInt(savedEndTime, 10);
-      const now = Date.now();
-      if (endTime > now) {
-        setPaymentSubmitted(true);
-        setCountdown(Math.floor((endTime - now) / 1000));
-      } else {
-        setCountdown(0);
-        localStorage.removeItem('paymentEndTime');
-      }
-    }
+  const handleQrisPayment = () => {
+    if (!selectedTable || !restaurant) return;
 
-    let timer: NodeJS.Timeout | null = null;
-    if (countdown !== null && countdown > 0) {
-      timer = setInterval(() => {
-        setCountdown(prev => (prev && prev > 1 ? prev - 1 : 0));
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
+    const payload = {
+      nama: localStorage.getItem('userName') || 'Pelanggan DineNow',
+      email: localStorage.getItem('userEmail') || 'user@example.com',
+      telepon: localStorage.getItem('userPhone') || '081234567890',
+      tanggal: date,
+      waktu: time,
+      jumlahTamu: guests,
+      meja: selectedTable,
+      status: 'Tertunda',
+      restaurantId: restaurant.id,
+      restaurantName: restaurant.name,
+      metodePembayaran: 'qris',
     };
-  }, [countdown]);
 
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(res => res.json())
+      .then(reservation => {
+        localStorage.setItem('reservationId', reservation.objectId);
+        setPaymentStatus('pending');
+        setShowPaymentForm(false);
+      })
+      .catch(() => {
+        alert('Gagal menyimpan reservasi QRIS.');
+      });
+  };
+
+  const handleCancelUpload = () => {
+    setPaymentProof(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setShowPaymentForm(false);
+  };
+
+  // Reservation status polling handled in Hero component
+
+  // Load restaurant
   useEffect(() => {
     const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
     const userRole = localStorage.getItem('userRole');
     if (!isLoggedIn || userRole !== 'customer') {
       router.push('/auth/login');
+      return;
+    }
+
+    if (!params?.id) {
+      setIsLoading(false);
       return;
     }
 
@@ -399,9 +393,10 @@ export default function RestaurantDetailPage() {
       setTimeout(() => router.push('/'), 1000);
       return;
     }
+
     setRestaurant(found);
     setIsLoading(false);
-  }, [params.id, router]);
+  }, [params, router]);
 
   if (isLoading) {
     return (
@@ -458,26 +453,7 @@ export default function RestaurantDetailPage() {
         </div>
       </div>
 
-      {/* Notifikasi Waktu Verifikasi */}
-      {paymentSubmitted && countdown !== null && countdown > 0 && (
-        <div className="max-w-6xl mx-auto px-6 mb-6">
-          <div className="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded">
-            <p className="font-medium">Menunggu konfirmasi pembayaran...</p>
-            <p className="text-sm">
-              Waktu tersisa: <span className="font-mono font-bold">{formatTime(countdown)}</span>
-            </p>
-          </div>
-        </div>
-      )}
-
-      {paymentSubmitted && countdown === 0 && (
-        <div className="max-w-6xl mx-auto px-6 mb-6">
-          <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded">
-            <p className="font-medium">⏰ Waktu verifikasi habis.</p>
-            <p className="text-sm">Silakan hubungi admin jika belum dikonfirmasi.</p>
-          </div>
-        </div>
-      )}
+      {/* Notifications are displayed in Hero component */}
 
       <div className="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Info & Menu */}
@@ -553,51 +529,96 @@ export default function RestaurantDetailPage() {
         <div className="lg:col-span-2 space-y-6 text-black">
           {showPaymentForm ? (
             <div className="bg-yellow-50 rounded-xl p-6">
-              <h2 className="text-xl font-bold mb-4">Upload Bukti Transfer</h2>
-              <p className="text-sm mb-2">Silakan transfer ke rekening berikut:</p>
-              <p className="text-black font-medium mb-4">{restaurant.noRek}</p>
+              <h2 className="text-xl font-bold mb-4">Metode Pembayaran</h2>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-2">Unggah Bukti Transfer</label>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-orange-100 file:text-orange-700 hover:file:bg-orange-200"
-                />
-              </div>
-
-              {paymentProof && (
-                <div className="mb-4">
-                  <p className="text-sm mb-2">Pratinjau:</p>
-                  <img
-                    src={paymentProof}
-                    alt="Bukti transfer"
-                    className="max-h-40 object-contain border rounded"
-                  />
-                </div>
-              )}
-
-              <div className="flex gap-3">
+              <div className="flex border-b mb-4">
                 <button
-                  onClick={() => setShowPaymentForm(false)}
-                  className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-                >
-                  Kembali
-                </button>
-                <button
-                  onClick={handleUploadProof}
-                  disabled={!paymentProof || isUploading}
-                  className={`flex-1 py-3 rounded-lg font-medium transition ${
-                    paymentProof && !isUploading
-                      ? 'bg-orange-500 text-white hover:bg-orange-600'
-                      : 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50'
+                  onClick={() => setPaymentMethod('upload')}
+                  className={`px-4 py-2 font-medium transition ${
+                    paymentMethod === 'upload'
+                      ? 'border-b-2 border-orange-500 text-orange-600'
+                      : 'text-gray-600 hover:text-gray-800'
                   }`}
                 >
-                  {isUploading ? 'Mengirim...' : 'Kirim Bukti'}
+                  <Upload className="inline w-4 h-4 mr-1" /> Upload Bukti
+                </button>
+                <button
+                  onClick={() => setPaymentMethod('qris')}
+                  className={`px-4 py-2 font-medium transition ${
+                    paymentMethod === 'qris'
+                      ? 'border-b-2 border-orange-500 text-orange-600'
+                      : 'text-gray-600 hover:text-gray-800'
+                  }`}
+                >
+                  <QrCode className="inline w-4 h-4 mr-1" /> QRIS (Dummy)
                 </button>
               </div>
+
+              {paymentMethod === 'upload' && (
+                <>
+                  <p className="text-sm mb-2">Transfer ke:</p>
+                  <p className="text-black font-medium mb-4">{restaurant.noRek}</p>
+
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium mb-2">Unggah Bukti Transfer</label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-orange-100 file:text-orange-700 hover:file:bg-orange-200"
+                    />
+                  </div>
+
+                  {paymentProof && (
+                    <div className="mb-4">
+                      <p className="text-sm mb-2">Pratinjau:</p>
+                      <img
+                        src={paymentProof}
+                        alt="Bukti transfer"
+                        className="max-h-40 object-contain border rounded"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex gap-3">
+                    <button
+                      onClick={handleCancelUpload}
+                      className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                    >
+                      Batalkan
+                    </button>
+                    <button
+                      onClick={handleUploadProof}
+                      disabled={!paymentProof || isUploading}
+                      className={`flex-1 py-3 rounded-lg font-medium transition ${
+                        paymentProof && !isUploading
+                          ? 'bg-orange-500 text-white hover:bg-orange-600'
+                          : 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50'
+                      }`}
+                    >
+                      {isUploading ? 'Mengirim...' : 'Kirim Bukti'}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {paymentMethod === 'qris' && (
+                <div className="text-center py-8">
+                  <div className="bg-white p-4 rounded-lg inline-block mb-4">
+                    <div className="w-32 h-32 bg-white border flex items-center justify-center">
+                      <QrCode className="w-20 h-20 text-black" />
+                    </div>
+                  </div>
+                  <p className="text-sm mb-4">Scan QRIS dummy untuk bayar</p>
+                  <button
+                    onClick={handleQrisPayment}
+                    className="px-6 py-2 bg-orange-500 text-white rounded-lg font-medium hover:bg-orange-600"
+                  >
+                    Konfirmasi Pembayaran
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="bg-yellow-50 rounded-xl p-6">
@@ -620,8 +641,7 @@ export default function RestaurantDetailPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
                 {['T1', 'T2', 'T3', 'T4', 'T5', 'T6'].map((table) => {
                   let statusClass = 'bg-gray-300';
-                  if (table === 'T1' || table === 'T3' || table === 'T5')
-                    statusClass = 'bg-green-500';
+                  if (['T1', 'T3', 'T5'].includes(table)) statusClass = 'bg-green-500';
                   if (table === selectedTable) statusClass = 'bg-orange-500';
 
                   return (
@@ -639,7 +659,7 @@ export default function RestaurantDetailPage() {
                         {table}
                       </div>
                       <div className="text-xs text-black mt-1">
-                        {table === 'T1' || table === 'T3' || table === 'T5' ? '4 seats' : '2 seats'}
+                        {['T1', 'T3', 'T5'].includes(table) ? '4 seats' : '2 seats'}
                       </div>
                     </button>
                   );
@@ -652,14 +672,14 @@ export default function RestaurantDetailPage() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setGuests(Math.max(1, guests - 1))}
-                      className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center"
+                      className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center hover:bg-gray-300"
                     >
                       -
                     </button>
                     <span className="w-8 text-center">{guests}</span>
                     <button
                       onClick={() => setGuests(Math.min(10, guests + 1))}
-                      className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center"
+                      className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center hover:bg-gray-300"
                     >
                       +
                     </button>

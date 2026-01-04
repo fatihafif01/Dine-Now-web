@@ -16,6 +16,7 @@ export default function RegisterForm() {
     setIsLoading(true);
 
     try {
+      // ✅ Perbaiki: HAPUS SPASI DI AKHIR URL
       const response = await fetch('https://api.backendless.com/32DD7093-95AA-4875-842D-24AB30654CF2/936BFAD8-8AD1-4426-82F4-C07331E4D87E/data/Customers', {
         method: 'POST',
         headers: {
@@ -24,17 +25,19 @@ export default function RegisterForm() {
         body: JSON.stringify({
           name,
           email,
-          password, // Kalau mau lebih aman, bisa hash dulu passwordnya
+          password,
         }),
       });
 
       if (!response.ok) {
-        throw new Error('Gagal registrasi');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Gagal registrasi');
       }
 
       alert('Registrasi berhasil!');
       router.push('/auth/login');
     } catch (error: any) {
+      console.error('Error registrasi:', error);
       alert(error.message || 'Terjadi kesalahan saat registrasi');
     } finally {
       setIsLoading(false);

@@ -14,6 +14,7 @@ export default function CustomerDashboard() {
   const [userRole, setUserRole] = useState<'customer' | 'admin' | null>(null);
   const [selectedLocation, setSelectedLocation] = useState('Jakarta Pusat');
 
+
   useEffect(() => {
     const loggedIn = localStorage.getItem('isLoggedIn') === 'true';
     const role = localStorage.getItem('userRole') as 'customer' | 'admin' | null;
@@ -24,7 +25,11 @@ export default function CustomerDashboard() {
     if (!loggedIn || role !== 'customer') {
       router.push('/auth/login');
     }
+    // cek status reservasi jika ada
+    // notification handled in Hero component
   }, [router]);
+
+  // Polling handled in Hero component when needed
 
   // Tampilkan loading sementara jika belum tahu status login
   if (!isLoggedIn || userRole !== 'customer') {
@@ -38,6 +43,8 @@ export default function CustomerDashboard() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
+      {/* Notifications are rendered inside Hero component */}
+
       <main className="pt-20"> {/* pt-20 untuk menghindari navbar fixed */}
         <HeroSection onSearch={setSelectedLocation} />
         <MenuReservation selectedLocation={selectedLocation} />
